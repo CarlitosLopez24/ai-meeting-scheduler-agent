@@ -79,8 +79,10 @@ Date: {email.received_at.isoformat()}
         raw_text = response.choices[0].message.content.strip()
         logger.info(f"AI raw response: {raw_text}")
 
-        # Clean potential markdown fences
-        cleaned = raw_text.removeprefix("```json").removesuffix("```").strip()
+        # Clean potential markdown fences (handles ```json, ```, variations)
+        import re
+        cleaned = re.sub(r'^```\w*\s*', '', raw_text.strip())
+        cleaned = re.sub(r'\s*```$', '', cleaned.strip())
         parsed_data = json.loads(cleaned)
 
         parsed = ParsedMeetingRequest(

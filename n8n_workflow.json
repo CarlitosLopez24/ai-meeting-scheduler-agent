@@ -1,0 +1,190 @@
+{
+  "name": "Meeting Scheduler - Email to Calendar",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "meeting-request",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-trigger",
+      "name": "Webhook - Receive Email",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [250, 300],
+      "webhookId": "meeting-request"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://hyaloplasmic-collins-unpalatial.ngrok-free.dev/api/parse-email",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "parse-email",
+      "name": "Parse Email (AI)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "condition-schedule",
+              "leftValue": "={{ $json.parsed.intent }}",
+              "rightValue": "schedule",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-schedule",
+      "name": "Is Meeting Request?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [710, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://hyaloplasmic-collins-unpalatial.ngrok-free.dev/api/availability",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ participants: $('Parse Email (AI)').item.json.parsed.participants, date_range_start: $('Parse Email (AI)').item.json.parsed.preferred_dates[0] || new Date().toISOString().split('T')[0], date_range_end: $('Parse Email (AI)').item.json.parsed.preferred_dates[$('Parse Email (AI)').item.json.parsed.preferred_dates.length - 1] || new Date().toISOString().split('T')[0], duration_minutes: $('Parse Email (AI)').item.json.parsed.duration_minutes || 60 }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "check-availability",
+      "name": "Check Availability",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [940, 200]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://hyaloplasmic-collins-unpalatial.ngrok-free.dev/api/schedule",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ topic: $('Parse Email (AI)').item.json.parsed.topic || 'Meeting', start: $json.available_slots[0].start, end: $json.available_slots[0].end, participants: $('Parse Email (AI)').item.json.parsed.participants, description: 'Automatically scheduled meeting' }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "schedule-meeting",
+      "name": "Schedule Meeting",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1170, 200]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ success: true, message: 'Meeting scheduled successfully', meeting: { topic: $json.topic, start: $json.start, end: $json.end, participants: $json.participants, calendar_link: $json.calendar_link, meeting_id: $json.meeting_id } }) }}",
+        "options": {}
+      },
+      "id": "respond-success",
+      "name": "Respond - Meeting Scheduled",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1400, 200]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ success: true, message: 'Email is not a meeting request', intent: $('Parse Email (AI)').item.json.parsed.intent }) }}",
+        "options": {}
+      },
+      "id": "respond-not-meeting",
+      "name": "Respond - Not a Meeting",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [940, 420]
+    }
+  ],
+  "connections": {
+    "Webhook - Receive Email": {
+      "main": [
+        [
+          {
+            "node": "Parse Email (AI)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Email (AI)": {
+      "main": [
+        [
+          {
+            "node": "Is Meeting Request?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Meeting Request?": {
+      "main": [
+        [
+          {
+            "node": "Check Availability",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond - Not a Meeting",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Availability": {
+      "main": [
+        [
+          {
+            "node": "Schedule Meeting",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Meeting": {
+      "main": [
+        [
+          {
+            "node": "Respond - Meeting Scheduled",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

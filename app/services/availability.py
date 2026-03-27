@@ -61,7 +61,16 @@ def _fetch_busy_times(
     busy_map: dict[str, list[dict]] = {}
     for email in participants:
         calendar_info = result.get("calendars", {}).get(email, {})
+        errors = calendar_info.get("errors", [])
         busy_map[email] = calendar_info.get("busy", [])
+
+        if errors:
+            logger.warning(f"FreeBusy for {email}: access denied or calendar not shared — busy times unavailable")
+        elif busy_map[email]:
+            logger.info(f"FreeBusy for {email}: {len(busy_map[email])} busy period(s) found")
+        else:
+            logger.info(f"FreeBusy for {email}: fully available (or calendar not shared)")
+
     return busy_map
 
 
@@ -80,6 +89,8 @@ def _generate_candidate_slots(
     duration = timedelta(minutes=duration_minutes)
     step = timedelta(minutes=step_minutes)
 
+    now = datetime.now(tz)
+
     while current_date <= date_end:
         # Skip weekends
         #if current_date.weekday() >= 5:
@@ -88,6 +99,16 @@ def _generate_candidate_slots(
 
         slot_start = datetime.combine(current_date, time_start, tzinfo=tz)
         day_end = datetime.combine(current_date, time_end, tzinfo=tz)
+
+        # If date is today, skip slots that already passed
+        if current_date == now.date() and slot_start < now:
+            # Round up to next 30-min boundary
+            minutes = now.minute
+            if minutes <= 30:
+                rounded = now.replace(minute=30, second=0, microsecond=0)
+            else:
+                rounded = (now + timedelta(hours=1)).replace(minute=0, second=0, microsecond=0)
+            slot_start = max(slot_start, rounded)
 
         while slot_start + duration <= day_end:
             slots.append(AvailableSlot(
@@ -151,6 +172,12 @@ def _score_slot(slot: AvailableSlot, preferred_time_range: str = "") -> float:
     return round(max(0.0, min(1.0, score)), 2)
 
 
+def _is_valid_email(s: str) -> bool:
+    """Basic check if a string looks like an email address."""
+    import re
+    return bool(re.match(r'^[^@\s]+@[^@\s]+\.[^@\s]+$', s.strip()))
+
+
 async def check_availability(
     request: AvailabilityRequest,
     preferred_time_range: str = "",
@@ -158,6 +185,9 @@ async def check_availability(
     """Find available meeting slots for all participants."""
     settings = get_settings()
     tz = ZoneInfo(settings.timezone)
+
+    # Filter out non-email participants to avoid API errors
+    request.participants = [p for p in request.participants if _is_valid_email(p)]
 
     # Generate all candidate slots
     candidates = _generate_candidate_slots(
@@ -199,13 +229,14 @@ async def check_availability(
         logger.info("Google Calendar not configured — returning all candidate slots (demo mode)")
         available = candidates
 
-    # Score and sort
+    # Score slots (for informational purposes)
     for slot in available:
         slot.score = _score_slot(slot, preferred_time_range)
         if not service:
             slot.reason = "Demo mode — calendar not connected"
 
-    available.sort(key=lambda s: s.score, reverse=True)
+    # Sort by earliest time first (primary), then by score (tiebreaker)
+    available.sort(key=lambda s: (s.start, -s.score))
 
     # Return top 10
     return AvailabilityResponse(

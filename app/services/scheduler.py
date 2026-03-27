@@ -43,11 +43,24 @@ def _get_calendar_service_write():
         return None
 
 
+def _is_valid_email(s: str) -> bool:
+    """Basic check if a string looks like an email address."""
+    import re
+    return bool(re.match(r'^[^@\s]+@[^@\s]+\.[^@\s]+$', s.strip()))
+
+
 async def schedule_meeting(request: ScheduleMeetingRequest) -> ScheduledMeeting:
     """Create a calendar event and send invitations.
     Verifies the time slot is actually free before creating."""
     settings = get_settings()
     tz = ZoneInfo(settings.timezone)
+
+    # Filter out invalid emails (names without @) to avoid Google API errors
+    valid_participants = [p for p in request.participants if _is_valid_email(p)]
+    invalid = [p for p in request.participants if not _is_valid_email(p)]
+    if invalid:
+        logger.warning(f"Filtered out non-email participants: {invalid}")
+    request.participants = valid_participants
 
     service = _get_calendar_service_write()
 

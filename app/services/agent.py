@@ -166,6 +166,10 @@ PROCESS:
 1. Call parse_meeting_intent to analyze the email
 2. If intent is "schedule": call check_calendar_availability, then schedule_meeting, then compose_reply
 3. If intent is "not_meeting_related": call compose_reply only
+
+CRITICAL: When scheduling a meeting, ALWAYS use the FIRST slot returned by check_calendar_availability.
+The slots are already sorted by earliest available time. Do NOT skip it or pick a later one.
+Call check_calendar_availability only ONCE — do not retry with different parameters.
 """
 
 
@@ -242,7 +246,10 @@ async def _execute_tool(tool_name: str, tool_input: dict) -> str:
                 {"start": s.start.isoformat(), "end": s.end.isoformat(), "score": s.score}
                 for s in result.available_slots[:5]
             ]
-            return json.dumps({"success": True, "available_slots": slots_data, "total_found": len(result.available_slots)})
+            recommendation = ""
+            if slots_data:
+                recommendation = f"USE THIS SLOT: {slots_data[0]['start']} to {slots_data[0]['end']} (earliest available)"
+            return json.dumps({"success": True, "available_slots": slots_data, "total_found": len(result.available_slots), "recommendation": recommendation})
 
         elif tool_name == "schedule_meeting":
             participants = _ensure_list(tool_input.get("participants", []))
