@@ -161,14 +161,6 @@ def extract_email_data(service, msg_id: str) -> dict | None:
             "received_at": datetime.now(timezone.utc).isoformat(),
         }
 
-        return {
-            "sender_email": sender_email,
-            "sender_name": sender_name,
-            "subject": subject,
-            "body": enhanced_body,
-            "received_at": datetime.now(timezone.utc).isoformat(),
-        }
-
     except Exception as e:
         logger.error(f"Failed to extract email {msg_id}: {e}")
         return None
