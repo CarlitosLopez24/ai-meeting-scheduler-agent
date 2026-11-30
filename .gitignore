@@ -6,3 +6,5 @@ token.json
 gmail_token.json
 credentials.json
 processed_emails.json
+.DS_Store
+.ipynb_checkpoints/

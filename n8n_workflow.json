@@ -18,7 +18,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://hyaloplasmic-collins-unpalatial.ngrok-free.dev/api/parse-email",
+        "url": "https://YOUR-SERVER-URL/api/parse-email",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify($json.body) }}",
@@ -64,7 +64,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://hyaloplasmic-collins-unpalatial.ngrok-free.dev/api/availability",
+        "url": "https://YOUR-SERVER-URL/api/availability",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ participants: $('Parse Email (AI)').item.json.parsed.participants, date_range_start: $('Parse Email (AI)').item.json.parsed.preferred_dates[0] || new Date().toISOString().split('T')[0], date_range_end: $('Parse Email (AI)').item.json.parsed.preferred_dates[$('Parse Email (AI)').item.json.parsed.preferred_dates.length - 1] || new Date().toISOString().split('T')[0], duration_minutes: $('Parse Email (AI)').item.json.parsed.duration_minutes || 60 }) }}",
@@ -81,7 +81,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://hyaloplasmic-collins-unpalatial.ngrok-free.dev/api/schedule",
+        "url": "https://YOUR-SERVER-URL/api/schedule",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ topic: $('Parse Email (AI)').item.json.parsed.topic || 'Meeting', start: $json.available_slots[0].start, end: $json.available_slots[0].end, participants: $('Parse Email (AI)').item.json.parsed.participants, description: 'Automatically scheduled meeting' }) }}",
